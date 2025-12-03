@@ -15,11 +15,10 @@ export function getDb(): Pool {
     ssl: true,
   })
 
-  // Initialize tables
+  // Initialize tables (including messages table)
   // Note: In a serverless/nextjs environment, this might run multiple times.
   // Ideally, use a migration tool. For this simple setup, we'll do it here but check existence.
-  // We use a separate async init function or just run it lazily.
-  // Since we can't easily do top-level await or async constructors, we'll make a helper.
+  // We'll also create a messages table for persisting chat messages.
   
   return pool
 }
@@ -35,7 +34,7 @@ export async function initDb() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
-    `)
+    `);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS tldr_usage (
@@ -46,7 +45,7 @@ export async function initDb() {
         tokens_used INTEGER DEFAULT 0,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
-    `)
+    `);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS summary_topics (
@@ -57,10 +56,24 @@ export async function initDb() {
         message_count INTEGER NOT NULL,
         FOREIGN KEY (tldr_usage_id) REFERENCES tldr_usage(id)
       );
-    `)
+    `);
 
-    await client.query(`CREATE INDEX IF NOT EXISTS idx_tldr_usage_chat ON tldr_usage(chat_id);`)
-    await client.query(`CREATE INDEX IF NOT EXISTS idx_tldr_usage_date ON tldr_usage(created_at);`)
+    // Messages table for persisting chat messages
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS messages (
+        id SERIAL PRIMARY KEY,
+        chat_id BIGINT NOT NULL,
+        username TEXT NOT NULL,
+        text TEXT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_messages_date ON messages(created_at);`);
+
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_tldr_usage_chat ON tldr_usage(chat_id);`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_tldr_usage_date ON tldr_usage(created_at);`);
   } finally {
     client.release()
   }
@@ -88,6 +101,28 @@ export async function setGroupApiKey(chatId: number, apiKey: string): Promise<vo
 export async function deleteGroupApiKey(chatId: number): Promise<void> {
   const db = getDb()
   await db.query("DELETE FROM group_settings WHERE chat_id = $1", [chatId])
+}
+
+// Message persistence functions
+export async function saveMessage(chatId: number, username: string, text: string): Promise<void> {
+  const db = getDb()
+  await db.query(
+    `
+    INSERT INTO messages (chat_id, username, text) VALUES ($1, $2, $3)
+  `,
+    [chatId, username, text],
+  )
+}
+
+export async function getRecentMessages(chatId: number, count: number): Promise<{ username: string; text: string; created_at: string }[]> {
+  const db = getDb()
+  const res = await db.query(
+    `
+    SELECT username, text, created_at FROM messages WHERE chat_id = $1 ORDER BY created_at DESC LIMIT $2
+  `,
+    [chatId, count],
+  )
+  return res.rows
 }
 
 // Analytics operations

@@ -1,6 +1,6 @@
 import type { Bot } from "grammy"
 import type { BotContext } from "../bot"
-import { getGroupApiKey, logTldrUsage, logSummaryTopics } from "@/lib/db"
+import { getGroupApiKey, logTldrUsage, logSummaryTopics, saveMessage, getRecentMessages } from "@/lib/db"
 import { summarizeMessages, formatSummaryForTelegram, type ChatMessage } from "../services/summarizer"
 
 export function registerTldrCommand(bot: Bot<BotContext>): void {
@@ -101,28 +101,21 @@ export function registerTldrCommand(bot: Bot<BotContext>): void {
 // Message storage for tracking (in-memory for demo, use DB in production)
 const messageStore = new Map<number, ChatMessage[]>()
 
-export function trackMessage(chatId: number, username: string, text: string): void {
-  if (!messageStore.has(chatId)) {
-    messageStore.set(chatId, [])
-  }
-
-  const messages = messageStore.get(chatId)!
-  messages.push({
-    username,
-    text,
-    timestamp: new Date(),
-  })
-
-  // Keep only last 1000 messages per group
-  if (messages.length > 1000) {
-    messages.shift()
-  }
+export async function trackMessage(chatId: number, username: string, text: string): Promise<void> {
+  // Persist the message to Neon DB
+  await saveMessage(chatId, username, text)
 }
 
 async function fetchRecentMessages(ctx: BotContext, count: number): Promise<ChatMessage[]> {
   const chatId = ctx.chat?.id
   if (!chatId) return []
 
-  const messages = messageStore.get(chatId) ?? []
-  return messages.slice(-count)
+  // Retrieve recent messages from Neon DB
+  const rows = await getRecentMessages(chatId, count)
+  // Map DB rows to ChatMessage shape expected by summarizer
+  return rows.map(r => ({
+    username: r.username,
+    text: r.text,
+    timestamp: new Date(r.created_at),
+  }))
 }
