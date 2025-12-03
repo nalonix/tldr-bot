@@ -6,9 +6,11 @@ export function getDb(): Pool {
   if (pool) return pool
 
   // In a real app, use process.env.DATABASE_URL
-  const connectionString =
-    process.env.DATABASE_URL ||
-    "postgresql://neondb_owner:npg_5Eh3TQPGVJWj@ep-quiet-block-a4j60kcu-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require"
+  const connectionString = process.env.DATABASE_URL
+  
+  if (!connectionString) {
+    throw new Error("DATABASE_URL environment variable is not set")
+  }
 
   pool = new Pool({
     connectionString,

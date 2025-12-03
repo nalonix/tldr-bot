@@ -11,7 +11,7 @@ export function registerMessageHandlers(bot: Bot<BotContext>): void {
 
     // Only track group messages (not commands)
     if (chatId && text && !text.startsWith("/") && ctx.chat?.type !== "private") {
-      trackMessage(chatId, username, text)
+      await trackMessage(chatId, username, text)
     }
 
     await next()

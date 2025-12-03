@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { webhookCallback } from "grammy"
 import { getBot } from "@/lib/telegram/bot"
+import { initDb } from "@/lib/db"
 
 // Serverless optimization flags
 export const dynamic = "force-dynamic"
@@ -15,6 +16,9 @@ export const runtime = "nodejs"
 export async function POST(request: NextRequest): Promise<Response> {
   try {
     console.log("[v0] Webhook POST received")
+    
+    // Ensure DB is initialized (tables exist)
+    await initDb()
 
     const body = await request.clone().json()
     console.log("[v0] Webhook body:", JSON.stringify(body, null, 2))
