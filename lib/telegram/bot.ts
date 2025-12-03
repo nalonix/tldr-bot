@@ -41,6 +41,7 @@ export function initializeBot(): Bot<BotContext> {
 
   registerMiddleware(bot)
   registerCommands(bot)
+  registerMessageHandlers(bot)
 
   bot.catch((err) => {
     console.error("Bot Error:", err)
