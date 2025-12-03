@@ -1,5 +1,6 @@
 import { Bot, type Context, session } from "grammy"
 import { registerCommands } from "./commands"
+import { registerMessageHandlers } from "./handlers"
 import { registerMiddleware } from "./middleware"
 
 export interface BotContext extends Context {

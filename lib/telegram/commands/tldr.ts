@@ -42,7 +42,7 @@ export function registerTldrCommand(bot: Bot<BotContext>): void {
 
     // Send processing message
     const statusMsg = await ctx.reply(`⏳ Analyzing last ${count} messages...`)
-
+    console.log(statusMsg)
     try {
       // Fetch recent messages using getChatHistory (requires bot to be admin)
       // Note: Telegram Bot API doesn't have a direct "get messages" endpoint
@@ -52,6 +52,7 @@ export function registerTldrCommand(bot: Bot<BotContext>): void {
       // In production, you'd store messages as they come in
       // For demo, we'll show how it would work with sample data
       const messages = await fetchRecentMessages(ctx, count)
+      console.log(messages)
 
       if (messages.length === 0) {
         await ctx.api.editMessageText(
